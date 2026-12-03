@@ -79,6 +79,40 @@
     box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
   }
   .card h2, .card h3 { margin: 0 0 10px; font-size: 1rem; }
+  details.dropdown-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    margin-bottom: 12px;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    overflow: hidden;
+  }
+  details.dropdown-card > summary {
+    list-style: none;
+    cursor: pointer;
+    padding: 14px;
+    font-weight: 700;
+    font-size: 0.98rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    background: var(--surface);
+    user-select: none;
+  }
+  details.dropdown-card > summary::-webkit-details-marker { display: none; }
+  details.dropdown-card > summary::after {
+    content: "▾";
+    font-size: 0.95rem;
+    color: var(--muted);
+    transition: transform 0.15s ease;
+  }
+  details.dropdown-card:not([open]) > summary::after { transform: rotate(-90deg); }
+  .dropdown-body {
+    padding: 0 14px 14px;
+    border-top: 1px solid var(--border);
+    padding-top: 12px;
+  }
   .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
   .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
   .kpi {
@@ -118,7 +152,22 @@
     color: var(--text);
     font-size: 0.9rem;
   }
+  input[type="checkbox"] {
+    width: auto;
+    transform: scale(1.15);
+    accent-color: var(--accent);
+  }
   label { display: block; font-size: 0.8rem; font-weight: 600; color: #334155; margin-bottom: 4px; }
+  .check-inline {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.84rem;
+    font-weight: 600;
+    color: #334155;
+    cursor: pointer;
+    margin: 0;
+  }
   .field { margin-bottom: 10px; }
   .badge {
     display: inline-block;
@@ -130,11 +179,15 @@
   .badge.ok { background: var(--ok-bg); color: var(--ok); }
   .badge.warn { background: var(--warn-bg); color: var(--warn); }
   .badge.danger { background: var(--danger-bg); color: var(--danger); }
-  .animal-card {
+  .badge.info { background: #e0f2fe; color: #0369a1; }
+  .badge.off { background: #e2e8f0; color: #475569; }
+  .animal-card, .feed-card {
     border: 1px solid var(--border);
     border-radius: 12px;
     padding: 10px;
     background: var(--surface-2);
+  }
+  .animal-card {
     display: flex;
     gap: 10px;
     align-items: flex-start;
@@ -153,6 +206,26 @@
     overflow: hidden;
   }
   .animal-thumb img { width: 100%; height: 100%; object-fit: cover; }
+  .nutrient-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+    margin-top: 8px;
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 6px;
+    text-align: center;
+  }
+  .nutrient-item span { display: block; font-size: 0.68rem; color: var(--muted); }
+  .nutrient-item strong { font-size: 0.82rem; color: var(--text); }
+  .care-rule-box {
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    border-radius: 10px;
+    padding: 10px;
+    margin-bottom: 10px;
+  }
   .tab { display: none; }
   .tab.active { display: block; }
   nav.bottom-nav {
@@ -201,6 +274,7 @@
   }
   @media (max-width: 600px) {
     .kpi-val { font-size: 1.15rem; }
+    .nutrient-grid { grid-template-columns: repeat(2, 1fr); }
   }
 </style>
 </head>
@@ -213,7 +287,7 @@
     </div>
     <div class="row">
       <button class="primary small" onclick="quickEgg(1)">+1 Ei</button>
-      <button class="small" onclick="openTab('animals')">+ Tier</button>
+      <button class="small" onclick="openAnimalDropdown()">+ Tier</button>
     </div>
   </div>
   <div class="status-bar">
@@ -276,7 +350,7 @@
     </div>
 
     <div class="card">
-      <h3>Impfungen & Pflege-Countdowns</h3>
+      <h3>Aktive Impfungen & Pflege-Countdowns</h3>
       <div id="reminders-list"></div>
     </div>
 
@@ -286,105 +360,193 @@
     </div>
   </section>
 
-  <!-- TAB 2: TIERE -->
+  <!-- TAB 2: TIERE (Tierliste oben, Anlegen als Dropdown) -->
   <section id="tab-animals" class="tab">
     <div class="card">
-      <h2 id="animal-form-title">Neues Tier anlegen</h2>
-      <form id="animal-form" onsubmit="saveAnimal(event)">
-        <input type="hidden" id="animal-id" />
-        <div class="grid-3">
-          <div class="field">
-            <label for="animal-name">Name</label>
-            <input id="animal-name" required placeholder="z. B. Berta oder Leo" />
-          </div>
-          <div class="field">
-            <label for="animal-species">Tierart</label>
-            <select id="animal-species" onchange="applySpeciesPreset()">
-              <option value="Huhn">Huhn</option>
-              <option value="Kaninchen">Kaninchen (Löwenköpfchen)</option>
-              <option value="Sonstiges">Sonstiges Kleintier</option>
-            </select>
-          </div>
-          <div class="field">
-            <label for="animal-breed">Rasse / Schlag</label>
-            <input id="animal-breed" placeholder="z. B. Zwerg-Wyandotte / Löwenköpfchen" />
-          </div>
-        </div>
+      <div class="between">
+        <h3>Tierliste</h3>
+        <span class="muted" id="animals-list-count">0 Tiere</span>
+      </div>
+      <div id="animals-list" class="grid-2" style="margin-top: 8px;"></div>
+    </div>
 
-        <div class="grid-3">
-          <div class="field">
-            <label for="animal-weight">Gewicht (kg)</label>
-            <input id="animal-weight" type="number" step="0.05" min="0.1" value="1.45" />
+    <details id="animal-dropdown" class="dropdown-card">
+      <summary id="animal-form-title">Neues Tier anlegen (Dropdown)</summary>
+      <div class="dropdown-body">
+        <form id="animal-form" onsubmit="saveAnimal(event)">
+          <input type="hidden" id="animal-id" />
+          <div class="grid-3">
+            <div class="field">
+              <label for="animal-name">Name</label>
+              <input id="animal-name" required placeholder="z. B. Berta oder Leo" />
+            </div>
+            <div class="field">
+              <label for="animal-species">Tierart</label>
+              <select id="animal-species" onchange="applySpeciesPreset()">
+                <option value="Huhn">Huhn</option>
+                <option value="Kaninchen">Kaninchen (Löwenköpfchen)</option>
+                <option value="Sonstiges">Sonstiges Kleintier</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="animal-breed">Rasse / Schlag</label>
+              <input id="animal-breed" placeholder="z. B. Zwerg-Wyandotte / Löwenköpfchen" />
+            </div>
           </div>
-          <div class="field">
-            <label for="animal-status">Status</label>
-            <select id="animal-status">
-              <option value="Aktiv">Aktiv</option>
-              <option value="Mauser / Legepause">Mauser / Legepause</option>
-              <option value="Fellwechsel / Mähne">Fellwechsel / Mähne</option>
-              <option value="Gluckig">Gluckig</option>
-              <option value="Quarantäne / Tierarzt">Quarantäne / Tierarzt</option>
-            </select>
-          </div>
-          <div class="field">
-            <label for="animal-photo">Foto (max. 300×300 px)</label>
-            <input id="animal-photo" type="file" accept="image/*" onchange="handlePhotoUpload(event)" />
-          </div>
-        </div>
 
-        <div id="photo-preview-wrap" class="field" style="display:none;">
+          <div class="grid-3">
+            <div class="field">
+              <label for="animal-weight">Gewicht (kg)</label>
+              <input id="animal-weight" type="number" step="0.05" min="0.1" value="1.45" />
+            </div>
+            <div class="field">
+              <label for="animal-status">Status</label>
+              <select id="animal-status">
+                <option value="Aktiv">Aktiv</option>
+                <option value="Mauser / Legepause">Mauser / Legepause</option>
+                <option value="Fellwechsel / Mähne">Fellwechsel / Mähne</option>
+                <option value="Gluckig">Gluckig</option>
+                <option value="Quarantäne / Tierarzt">Quarantäne / Tierarzt</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="animal-photo">Foto (max. 300×300 px)</label>
+              <input id="animal-photo" type="file" accept="image/*" onchange="handlePhotoUpload(event)" />
+            </div>
+          </div>
+
+          <div id="photo-preview-wrap" class="field" style="display:none;">
+            <div class="row">
+              <img id="photo-preview" src="" alt="Vorschau" style="width:64px;height:64px;border-radius:10px;object-fit:cover;border:1px solid var(--border);" />
+              <button type="button" class="small danger" onclick="clearPhoto()">Foto entfernen</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="animal-notes">Notizen (Futter, Charakter, Mähnen-/Krallenpflege)</label>
+            <textarea id="animal-notes" rows="2" placeholder="Optional"></textarea>
+          </div>
+
           <div class="row">
-            <img id="photo-preview" src="" alt="Vorschau" style="width:64px;height:64px;border-radius:10px;object-fit:cover;border:1px solid var(--border);" />
-            <button type="button" class="small danger" onclick="clearPhoto()">Foto entfernen</button>
+            <button type="submit" class="primary" id="animal-submit-btn">Tier speichern</button>
+            <button type="button" onclick="resetAnimalForm()">Zurücksetzen</button>
           </div>
-        </div>
-
-        <div class="field">
-          <label for="animal-notes">Notizen (Futter, Charakter, Mähnen-/Krallenpflege)</label>
-          <textarea id="animal-notes" rows="2" placeholder="Optional"></textarea>
-        </div>
-
-        <div class="row">
-          <button type="submit" class="primary" id="animal-submit-btn">Tier speichern</button>
-          <button type="button" onclick="resetAnimalForm()">Zurücksetzen</button>
-        </div>
-      </form>
-    </div>
-
-    <div class="card">
-      <h3>Tierliste</h3>
-      <div id="animals-list" class="grid-2"></div>
-    </div>
+        </form>
+      </div>
+    </details>
   </section>
 
   <!-- TAB 3: FUTTER & VORRAT -->
   <section id="tab-feed" class="tab">
+    <details id="feed-dropdown" class="dropdown-card">
+      <summary id="feed-form-title">Futtermittel, Marke & Nährstoffe erfassen (Dropdown)</summary>
+      <div class="dropdown-body">
+        <form id="feed-item-form" onsubmit="saveFeedItem(event)">
+          <input type="hidden" id="feed-item-id" />
+          <div class="grid-3">
+            <div class="field">
+              <label for="feed-brand">Marke / Hersteller</label>
+              <input id="feed-brand" required placeholder="z. B. Deuka, Mifuma, Grünhopper" />
+            </div>
+            <div class="field">
+              <label for="feed-name">Futtersorte / Produktname</label>
+              <input id="feed-name" required placeholder="z. B. Legemehl gekörnt / Wiesenheu" />
+            </div>
+            <div class="field">
+              <label for="feed-target">Kategorie / Tierart</label>
+              <select id="feed-target">
+                <option value="Huhn">Huhn (Körner / Legefutter)</option>
+                <option value="Kaninchen">Kaninchen (Heu / Struktur / Kräuter)</option>
+                <option value="Beide">Beide / Ergänzer / Mineral</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid-3">
+            <div class="field">
+              <label for="feed-protein">Rohprotein (%)</label>
+              <input id="feed-protein" type="number" step="0.1" min="0" max="100" placeholder="z. B. 16.5" />
+            </div>
+            <div class="field">
+              <label for="feed-fiber">Rohfaser (%)</label>
+              <input id="feed-fiber" type="number" step="0.1" min="0" max="100" placeholder="z. B. 4.8 oder 26.0" />
+            </div>
+            <div class="field">
+              <label for="feed-fat">Rohfett (%)</label>
+              <input id="feed-fat" type="number" step="0.1" min="0" max="100" placeholder="z. B. 3.5" />
+            </div>
+          </div>
+
+          <div class="grid-3">
+            <div class="field">
+              <label for="feed-calcium">Calcium (%) / Zusatzinfo</label>
+              <input id="feed-calcium" placeholder="z. B. 3.8% Ca oder getreidefrei" />
+            </div>
+            <div class="field">
+              <label for="feed-stock">Aktueller Vorrat (kg)</label>
+              <input id="feed-stock" type="number" step="0.1" min="0" value="10" />
+            </div>
+            <div class="field">
+              <label for="feed-price">Sackpreis (€, optional)</label>
+              <input id="feed-price" type="number" step="0.01" min="0" placeholder="z. B. 18.90" />
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="feed-notes">Inhaltsstoffe / Fütterungsempfehlung / Notiz</label>
+            <textarea id="feed-notes" rows="2" placeholder="z. B. Mit Muschelschrot, ohne Gentechnik, zur freien Verfügung"></textarea>
+          </div>
+
+          <div class="row">
+            <button type="submit" class="primary">Futtersorte speichern</button>
+            <button type="button" onclick="resetFeedItemForm()">Zurücksetzen</button>
+          </div>
+        </form>
+      </div>
+    </details>
+
     <div class="card">
-      <h2>Futter- & Vorratsrechner</h2>
+      <div class="between">
+        <h3>Hinterlegte Futtermittel & Nährwerte</h3>
+        <span class="muted" id="feed-items-count">0 Sorten</span>
+      </div>
+      <div id="feed-items-list" class="grid-2" style="margin-top: 8px;"></div>
+    </div>
+
+    <div class="card">
+      <div class="between">
+        <h2>Tagesbedarf & Gewichtsrechner</h2>
+        <label class="check-inline">
+          <input id="auto-weight-calc" type="checkbox" onchange="toggleWeightCalcMode()" />
+          Automatisch nach Tiergewicht berechnen
+        </label>
+      </div>
+      <div class="muted" id="weight-basis-info" style="margin-bottom: 10px;"></div>
+
       <div class="grid-2">
         <div class="field">
-          <label for="grain-stock-kg">Körner-/Kraftfutter-Vorrat (kg)</label>
+          <label for="grain-stock-kg">Körner-/Kraftfutter-Vorrat gesamt (kg)</label>
           <input id="grain-stock-kg" type="number" step="0.5" min="0" value="25" onchange="updateSettingsAndRender()" />
         </div>
         <div class="field">
           <label for="grain-per-hen-g">Körner/Legefutter je Huhn & Tag (g)</label>
-          <input id="grain-per-hen-g" type="number" step="5" min="0" value="95" onchange="updateSettingsAndRender()" />
+          <input id="grain-per-hen-g" type="number" step="1" min="0" value="95" onchange="onManualFeedRateChange()" />
         </div>
         <div class="field">
           <label for="rabbit-pellets-g">Struktur-/Kraftfutter je Kaninchen & Tag (g)</label>
-          <input id="rabbit-pellets-g" type="number" step="5" min="0" value="0" onchange="updateSettingsAndRender()" />
+          <input id="rabbit-pellets-g" type="number" step="1" min="0" value="0" onchange="onManualFeedRateChange()" />
         </div>
         <div class="field">
-          <label for="hay-stock-kg">Heu-Vorrat (kg)</label>
+          <label for="hay-stock-kg">Heu-Vorrat gesamt (kg)</label>
           <input id="hay-stock-kg" type="number" step="0.5" min="0" value="15" onchange="updateSettingsAndRender()" />
         </div>
         <div class="field">
           <label for="hay-per-rabbit-g">Heu je Kaninchen & Tag (g)</label>
-          <input id="hay-per-rabbit-g" type="number" step="10" min="0" value="160" onchange="updateSettingsAndRender()" />
+          <input id="hay-per-rabbit-g" type="number" step="1" min="0" value="160" onchange="onManualFeedRateChange()" />
         </div>
         <div class="field">
           <label for="fresh-per-rabbit-g">Frischfutter/Wiese je Kaninchen & Tag (g)</label>
-          <input id="fresh-per-rabbit-g" type="number" step="20" min="0" value="220" onchange="updateSettingsAndRender()" />
+          <input id="fresh-per-rabbit-g" type="number" step="1" min="0" value="220" onchange="onManualFeedRateChange()" />
         </div>
       </div>
 
@@ -392,12 +554,18 @@
     </div>
 
     <div class="card">
-      <h3>Fütterung / Pflege buchen</h3>
-      <form onsubmit="addFeedOrCareLog(event)">
+      <div class="between">
+        <h3>Fütterung buchen (mit automatischem Futterabzug)</h3>
+        <label class="check-inline">
+          <input id="auto-deduct-enabled" type="checkbox" checked onchange="updateSettingsAndRender()" />
+          Automatischer Abzug aktiv
+        </label>
+      </div>
+      <form onsubmit="addFeedOrCareLog(event)" style="margin-top: 8px;">
         <div class="grid-3">
           <div class="field">
             <label for="log-type">Art des Eintrags</label>
-            <select id="log-type">
+            <select id="log-type" onchange="syncLogFeedSelect()">
               <option value="Körnerfutter entnommen">Körnerfutter entnommen</option>
               <option value="Heu entnommen">Heu entnommen</option>
               <option value="Frischfutter / Wiese gegeben">Frischfutter / Wiese gegeben</option>
@@ -406,15 +574,24 @@
             </select>
           </div>
           <div class="field">
-            <label for="log-amount">Menge (z. B. 1.5 kg oder 1x)</label>
-            <input id="log-amount" placeholder="z. B. 1.5 kg" />
+            <label for="log-feed-item">Futtersorte (optional für Sorten-Abzug)</label>
+            <select id="log-feed-item"></select>
           </div>
           <div class="field">
-            <label for="log-note">Notiz</label>
-            <input id="log-note" placeholder="Optional" />
+            <label for="log-amount">Menge (z. B. 0.5 kg oder 250 g)</label>
+            <input id="log-amount" placeholder="z. B. 0.5 kg oder 250 g" />
           </div>
         </div>
-        <button type="submit" class="dark">Eintrag speichern</button>
+        <div class="grid-2">
+          <div class="field">
+            <label for="log-note">Notiz / selbst eingetragenes Futter</label>
+            <input id="log-note" placeholder="z. B. Löwenzahn & Apfelzweige oder Abendportion" />
+          </div>
+          <div class="field" style="display:flex;align-items:flex-end;gap:8px;">
+            <button type="submit" class="dark">Eintrag & Abzug speichern</button>
+            <button type="button" class="small" onclick="applyDailyAutoDeduction()">1x Tagesbedarf abziehen</button>
+          </div>
+        </div>
       </form>
     </div>
   </section>
@@ -422,18 +599,46 @@
   <!-- TAB 4: IMPFUNGEN & LOG -->
   <section id="tab-care" class="tab">
     <div class="card">
-      <h2>Impf- & Pflegeintervalle aktualisieren</h2>
-      <div class="grid-3">
-        <div class="field">
-          <label for="nd-last-date">Letzte Newcastle-Impfung (Hühner, 90 Tage)</label>
+      <h2>Impf- & Pflegepflichten (ein-/ausschaltbar)</h2>
+
+      <div class="care-rule-box">
+        <div class="between" style="margin-bottom: 8px;">
+          <label class="check-inline">
+            <input id="nd-enabled" type="checkbox" checked onchange="updateSettingsAndRender()" />
+            <strong>Newcastle-Impfung (Hühner, 90 Tage)</strong>
+          </label>
+          <span class="muted">Für Hühner</span>
+        </div>
+        <div class="field" style="margin-bottom: 0;">
+          <label for="nd-last-date">Letzte Newcastle-Impfung</label>
           <input id="nd-last-date" type="date" onchange="updateSettingsAndRender()" />
         </div>
-        <div class="field">
-          <label for="rhd-last-date">Letzte RHD1/RHD2/Myxo-Impfung (Kaninchen, 365 Tage)</label>
+      </div>
+
+      <div class="care-rule-box">
+        <div class="between" style="margin-bottom: 8px;">
+          <label class="check-inline">
+            <input id="rhd-enabled" type="checkbox" checked onchange="updateSettingsAndRender()" />
+            <strong>RHD1 / RHD2 / Myxo-Impfung (Kaninchen, 365 Tage)</strong>
+          </label>
+          <span class="muted">Für Kaninchen</span>
+        </div>
+        <div class="field" style="margin-bottom: 0;">
+          <label for="rhd-last-date">Letzte RHD1/RHD2/Myxo-Impfung</label>
           <input id="rhd-last-date" type="date" onchange="updateSettingsAndRender()" />
         </div>
-        <div class="field">
-          <label for="groom-last-date">Letzte Mähnen- & Krallenpflege (30 Tage)</label>
+      </div>
+
+      <div class="care-rule-box" style="margin-bottom: 0;">
+        <div class="between" style="margin-bottom: 8px;">
+          <label class="check-inline">
+            <input id="groom-enabled" type="checkbox" checked onchange="updateSettingsAndRender()" />
+            <strong>Mähnen- & Krallenpflege (30 Tage)</strong>
+          </label>
+          <span class="muted">Löwenköpfchen / Tiere</span>
+        </div>
+        <div class="field" style="margin-bottom: 0;">
+          <label for="groom-last-date">Letzte Mähnen- & Krallenpflege</label>
           <input id="groom-last-date" type="date" onchange="updateSettingsAndRender()" />
         </div>
       </div>
@@ -471,6 +676,37 @@ function todayStr(offsetDays = 0) {
   return d.toISOString().slice(0, 10);
 }
 
+function defaultFeedItems() {
+  return [
+    {
+      id: 'f-1',
+      brand: 'Deuka',
+      name: 'Legemehl gekörnt',
+      target: 'Huhn',
+      protein: 16.5,
+      fiber: 4.5,
+      fat: 3.4,
+      calcium: '3.6% Ca',
+      stockKg: 15,
+      price: 17.50,
+      notes: 'Alleinfutter für Legehennen, mit Calcium & Vitamin D3'
+    },
+    {
+      id: 'f-2',
+      brand: 'Regional / Hof',
+      name: 'Wiesenheu 1. Schnitt kräuterreich',
+      target: 'Kaninchen',
+      protein: 9.5,
+      fiber: 27.5,
+      fat: 1.8,
+      calcium: '0.6% Ca',
+      stockKg: 15,
+      price: 12.00,
+      notes: 'Grobfaserig für Zahnabrieb & Verdauung der Löwenköpfchen'
+    }
+  ];
+}
+
 function defaultState() {
   return {
     updatedAt: new Date().toISOString(),
@@ -496,6 +732,7 @@ function defaultState() {
         notes: 'Mähne regelmäßig kämmen'
       }
     ],
+    feedItems: defaultFeedItems(),
     eggs: [
       { id: 'e-1', date: todayStr(-1), count: 1 }
     ],
@@ -509,6 +746,11 @@ function defaultState() {
       hayStockKg: 15,
       hayPerRabbitG: 160,
       freshPerRabbitG: 220,
+      autoWeightCalc: true,
+      autoDeductEnabled: true,
+      ndEnabled: true,
+      rhdEnabled: true,
+      groomEnabled: true,
       ndLastDate: todayStr(-34),
       rhdLastDate: todayStr(-120),
       groomLastDate: todayStr(-14)
@@ -574,6 +816,58 @@ function tryLocalStorageSet(stateObj) {
   }
 }
 
+function normalizeState(rawState) {
+  const base = defaultState();
+  const merged = {
+    ...base,
+    ...rawState,
+    settings: { ...base.settings, ...(rawState.settings || {}) }
+  };
+  if (!Array.isArray(merged.feedItems)) {
+    merged.feedItems = defaultFeedItems();
+  }
+  return merged;
+}
+
+/* Gewichtsbasierte Tagesbedarf-Berechnung (Gramm pro Tag) */
+function computeWeightBasedRates(animals) {
+  const hens = animals.filter(a => a.species === 'Huhn');
+  const rabbits = animals.filter(a => a.species === 'Kaninchen');
+
+  const henWeightSum = hens.reduce((sum, a) => sum + (Number(a.weight) > 0 ? Number(a.weight) : 1.2), 0);
+  const rabbitWeightSum = rabbits.reduce((sum, a) => sum + (Number(a.weight) > 0 ? Number(a.weight) : 1.45), 0);
+
+  // Richtwerte: Huhn ca. 75 g/kg Körpergewicht/Tag (Lege-/Körnerfutter),
+  // Kaninchen: Heu ca. 110 g/kg/Tag, Frischfutter/Wiese ca. 150 g/kg/Tag, Struktur/Pellets 0 g/kg (optional anpassbar)
+  const totalHenGrainG = hens.length ? Math.round(henWeightSum * 75) : 0;
+  const totalRabbitHayG = rabbits.length ? Math.round(rabbitWeightSum * 110) : 0;
+  const totalRabbitFreshG = rabbits.length ? Math.round(rabbitWeightSum * 150) : 0;
+
+  return {
+    henCount: hens.length,
+    rabbitCount: rabbits.length,
+    henWeightSum: +henWeightSum.toFixed(2),
+    rabbitWeightSum: +rabbitWeightSum.toFixed(2),
+    grainPerHenG: hens.length ? Math.round(totalHenGrainG / hens.length) : 0,
+    hayPerRabbitG: rabbits.length ? Math.round(totalRabbitHayG / rabbits.length) : 0,
+    freshPerRabbitG: rabbits.length ? Math.round(totalRabbitFreshG / rabbits.length) : 0,
+    totalGrainG: totalHenGrainG,
+    totalHayG: totalRabbitHayG,
+    totalFreshG: totalRabbitFreshG
+  };
+}
+
+function applyWeightCalculationToSettings() {
+  if (!memoryState || !memoryState.settings.autoWeightCalc) return;
+  const calc = computeWeightBasedRates(memoryState.animals);
+  const s = memoryState.settings;
+  if (calc.henCount > 0) s.grainPerHenG = calc.grainPerHenG;
+  if (calc.rabbitCount > 0) {
+    s.hayPerRabbitG = calc.hayPerRabbitG;
+    s.freshPerRabbitG = calc.freshPerRabbitG;
+  }
+}
+
 async function initStorage() {
   const lsData = tryLocalStorageGet();
   let idbData = null;
@@ -588,7 +882,9 @@ async function initStorage() {
     chosen = idbData;
   }
 
-  memoryState = chosen;
+  memoryState = normalizeState(chosen);
+  applyWeightCalculationToSettings();
+
   const lsOk = tryLocalStorageSet(memoryState);
   let idbOk = false;
   try {
@@ -634,10 +930,21 @@ function populateFormInputsFromState() {
   document.getElementById('hay-stock-kg').value = s.hayStockKg;
   document.getElementById('hay-per-rabbit-g').value = s.hayPerRabbitG;
   document.getElementById('fresh-per-rabbit-g').value = s.freshPerRabbitG;
+  document.getElementById('auto-weight-calc').checked = !!s.autoWeightCalc;
+  document.getElementById('auto-deduct-enabled').checked = s.autoDeductEnabled !== false;
+  document.getElementById('nd-enabled').checked = s.ndEnabled !== false;
+  document.getElementById('rhd-enabled').checked = s.rhdEnabled !== false;
+  document.getElementById('groom-enabled').checked = s.groomEnabled !== false;
   document.getElementById('nd-last-date').value = s.ndLastDate;
   document.getElementById('rhd-last-date').value = s.rhdLastDate;
   document.getElementById('groom-last-date').value = s.groomLastDate;
   applySpeciesPreset();
+}
+
+function openAnimalDropdown() {
+  openTab('animals');
+  const dd = document.getElementById('animal-dropdown');
+  if (dd) dd.open = true;
 }
 
 function applySpeciesPreset() {
@@ -718,7 +1025,7 @@ async function saveAnimal(event) {
         notes,
         photo: pendingPhotoData || memoryState.animals[idx].photo || ''
       };
-      addLog(`${name} (${breed}) aktualisiert`, status);
+      addLog(`${name} (${breed}) aktualisiert`, `${weight.toFixed(2)} kg · ${status}`);
     }
   } else {
     memoryState.animals.push({
@@ -731,10 +1038,12 @@ async function saveAnimal(event) {
       photo: pendingPhotoData || '',
       notes
     });
-    addLog(`${name} (${breed}) angelegt`, status);
+    addLog(`${name} (${breed}) angelegt`, `${weight.toFixed(2)} kg · ${status}`);
   }
 
+  applyWeightCalculationToSettings();
   resetAnimalForm();
+  document.getElementById('animal-dropdown').open = false;
   await persistState();
 }
 
@@ -742,7 +1051,9 @@ function editAnimal(id) {
   const item = memoryState.animals.find(a => a.id === id);
   if (!item) return;
   openTab('animals');
-  document.getElementById('animal-form-title').textContent = 'Tier bearbeiten';
+  const dd = document.getElementById('animal-dropdown');
+  if (dd) dd.open = true;
+  document.getElementById('animal-form-title').textContent = 'Tier bearbeiten (Dropdown)';
   document.getElementById('animal-id').value = item.id;
   document.getElementById('animal-name').value = item.name;
   document.getElementById('animal-species').value = item.species;
@@ -763,16 +1074,105 @@ async function deleteAnimal(id) {
   const item = memoryState.animals.find(a => a.id === id);
   if (!item) return;
   memoryState.animals = memoryState.animals.filter(a => a.id !== id);
+  applyWeightCalculationToSettings();
   addLog(`${item.name} entfernt`, item.species);
   await persistState();
 }
 
 function resetAnimalForm() {
-  document.getElementById('animal-form-title').textContent = 'Neues Tier anlegen';
+  document.getElementById('animal-form-title').textContent = 'Neues Tier anlegen (Dropdown)';
   document.getElementById('animal-id').value = '';
   document.getElementById('animal-form').reset();
   clearPhoto();
   applySpeciesPreset();
+}
+
+/* FUTTERMITTEL & NÄHRWERTE */
+async function saveFeedItem(event) {
+  event.preventDefault();
+  const idVal = document.getElementById('feed-item-id').value;
+  const brand = document.getElementById('feed-brand').value.trim();
+  const name = document.getElementById('feed-name').value.trim();
+  const target = document.getElementById('feed-target').value;
+  const protein = parseFloat(document.getElementById('feed-protein').value);
+  const fiber = parseFloat(document.getElementById('feed-fiber').value);
+  const fat = parseFloat(document.getElementById('feed-fat').value);
+  const calcium = document.getElementById('feed-calcium').value.trim();
+  const stockKg = Math.max(0, parseFloat(document.getElementById('feed-stock').value) || 0);
+  const price = parseFloat(document.getElementById('feed-price').value);
+  const notes = document.getElementById('feed-notes').value.trim();
+
+  if (!brand || !name) return;
+
+  const record = {
+    id: idVal || 'f-' + Date.now(),
+    brand,
+    name,
+    target,
+    protein: Number.isFinite(protein) ? protein : null,
+    fiber: Number.isFinite(fiber) ? fiber : null,
+    fat: Number.isFinite(fat) ? fat : null,
+    calcium,
+    stockKg,
+    price: Number.isFinite(price) ? price : null,
+    notes
+  };
+
+  if (idVal) {
+    const idx = memoryState.feedItems.findIndex(f => f.id === idVal);
+    if (idx > -1) memoryState.feedItems[idx] = record;
+    addLog(`Futter aktualisiert: ${brand} ${name}`, `${stockKg} kg`);
+  } else {
+    memoryState.feedItems.push(record);
+    addLog(`Futter angelegt: ${brand} ${name}`, `${stockKg} kg`);
+  }
+
+  resetFeedItemForm();
+  document.getElementById('feed-dropdown').open = false;
+  await persistState();
+}
+
+function editFeedItem(id) {
+  const item = memoryState.feedItems.find(f => f.id === id);
+  if (!item) return;
+  openTab('feed');
+  const dd = document.getElementById('feed-dropdown');
+  if (dd) dd.open = true;
+  document.getElementById('feed-form-title').textContent = 'Futtermittel bearbeiten (Dropdown)';
+  document.getElementById('feed-item-id').value = item.id;
+  document.getElementById('feed-brand').value = item.brand;
+  document.getElementById('feed-name').value = item.name;
+  document.getElementById('feed-target').value = item.target;
+  document.getElementById('feed-protein').value = item.protein ?? '';
+  document.getElementById('feed-fiber').value = item.fiber ?? '';
+  document.getElementById('feed-fat').value = item.fat ?? '';
+  document.getElementById('feed-calcium').value = item.calcium || '';
+  document.getElementById('feed-stock').value = item.stockKg ?? 0;
+  document.getElementById('feed-price').value = item.price ?? '';
+  document.getElementById('feed-notes').value = item.notes || '';
+}
+
+async function adjustFeedStock(id, deltaKg) {
+  const item = memoryState.feedItems.find(f => f.id === id);
+  if (!item) return;
+  item.stockKg = Math.max(0, +(Number(item.stockKg || 0) + deltaKg).toFixed(2));
+  addLog(`${deltaKg > 0 ? '+' : ''}${deltaKg} kg ${item.brand} ${item.name}`, `Rest: ${item.stockKg} kg`);
+  await persistState();
+}
+
+async function deleteFeedItem(id) {
+  const item = memoryState.feedItems.find(f => f.id === id);
+  if (!item) return;
+  memoryState.feedItems = memoryState.feedItems.filter(f => f.id !== id);
+  addLog(`Futtersorte gelöscht: ${item.brand} ${item.name}`);
+  await persistState();
+}
+
+function resetFeedItemForm() {
+  document.getElementById('feed-form-title').textContent = 'Futtermittel, Marke & Nährstoffe erfassen (Dropdown)';
+  document.getElementById('feed-item-id').value = '';
+  document.getElementById('feed-item-form').reset();
+  document.getElementById('feed-stock').value = 10;
 }
 
 async function quickEgg(delta) {
@@ -788,6 +1188,21 @@ async function quickEgg(delta) {
   await persistState();
 }
 
+async function toggleWeightCalcMode() {
+  memoryState.settings.autoWeightCalc = document.getElementById('auto-weight-calc').checked;
+  if (memoryState.settings.autoWeightCalc) {
+    applyWeightCalculationToSettings();
+  }
+  await persistState();
+}
+
+async function onManualFeedRateChange() {
+  // Wenn der Nutzer die Tagesration manuell verändert, auf manuell umschalten, damit Werte nicht überschrieben werden
+  memoryState.settings.autoWeightCalc = false;
+  document.getElementById('auto-weight-calc').checked = false;
+  await updateSettingsAndRender();
+}
+
 async function updateSettingsAndRender() {
   const s = memoryState.settings;
   s.grainStockKg = Math.max(0, parseFloat(document.getElementById('grain-stock-kg').value) || 0);
@@ -796,6 +1211,11 @@ async function updateSettingsAndRender() {
   s.hayStockKg = Math.max(0, parseFloat(document.getElementById('hay-stock-kg').value) || 0);
   s.hayPerRabbitG = Math.max(0, parseFloat(document.getElementById('hay-per-rabbit-g').value) || 0);
   s.freshPerRabbitG = Math.max(0, parseFloat(document.getElementById('fresh-per-rabbit-g').value) || 0);
+  s.autoWeightCalc = document.getElementById('auto-weight-calc').checked;
+  s.autoDeductEnabled = document.getElementById('auto-deduct-enabled').checked;
+  s.ndEnabled = document.getElementById('nd-enabled').checked;
+  s.rhdEnabled = document.getElementById('rhd-enabled').checked;
+  s.groomEnabled = document.getElementById('groom-enabled').checked;
   s.ndLastDate = document.getElementById('nd-last-date').value || todayStr(-30);
   s.rhdLastDate = document.getElementById('rhd-last-date').value || todayStr(-90);
   s.groomLastDate = document.getElementById('groom-last-date').value || todayStr(-10);
@@ -812,25 +1232,93 @@ function addLog(text, detail = '') {
   memoryState.logs = memoryState.logs.slice(0, 80);
 }
 
+/* Erkennt Mengen wie "1.5 kg", "500 g", "250g" oder "0,5" und liefert kg zurück */
+function parseAmountToKg(amountText, fallbackType = '') {
+  if (!amountText || !amountText.trim()) return 0;
+  const cleaned = amountText.trim().replace(',', '.');
+  const gMatch = cleaned.match(/([\d.]+)\s*g\b/i);
+  if (gMatch) {
+    return (parseFloat(gMatch[1]) || 0) / 1000;
+  }
+  const kgMatch = cleaned.match(/([\d.]+)\s*kg\b/i);
+  if (kgMatch) {
+    return parseFloat(kgMatch[1]) || 0;
+  }
+  const numMatch = cleaned.match(/^([\d.]+)$/);
+  if (numMatch) {
+    const val = parseFloat(numMatch[1]) || 0;
+    // Wenn Zahl > 20 ohne Einheit, eher Gramm vermuten, sonst kg
+    if (val > 20 && (fallbackType.includes('Körner') || fallbackType.includes('Heu'))) return val / 1000;
+    return val;
+  }
+  return 0;
+}
+
+function syncLogFeedSelect() {
+  const select = document.getElementById('log-feed-item');
+  if (!select || !memoryState) return;
+  const currentVal = select.value;
+  select.innerHTML = '<option value="">— Kein bestimmtes Futter —</option>' +
+    memoryState.feedItems.map(f =>
+      `<option value="${escapeHtml(f.id)}">${escapeHtml(f.brand)} – ${escapeHtml(f.name)} (${Number(f.stockKg || 0).toFixed(1)} kg)</option>`
+    ).join('');
+  if ([...select.options].some(o => o.value === currentVal)) {
+    select.value = currentVal;
+  }
+}
+
 async function addFeedOrCareLog(event) {
   event.preventDefault();
   const type = document.getElementById('log-type').value;
+  const feedId = document.getElementById('log-feed-item').value;
   const amount = document.getElementById('log-amount').value.trim();
   const note = document.getElementById('log-note').value.trim();
-  const kgMatch = amount.match(/([\d.,]+)\s*kg/i);
-  if (kgMatch) {
-    const val = parseFloat(kgMatch[1].replace(',', '.')) || 0;
-    if (type.includes('Körnerfutter')) {
-      memoryState.settings.grainStockKg = Math.max(0, +(memoryState.settings.grainStockKg - val).toFixed(2));
-      document.getElementById('grain-stock-kg').value = memoryState.settings.grainStockKg;
-    } else if (type.includes('Heu')) {
-      memoryState.settings.hayStockKg = Math.max(0, +(memoryState.settings.hayStockKg - val).toFixed(2));
-      document.getElementById('hay-stock-kg').value = memoryState.settings.hayStockKg;
+  const autoDeduct = document.getElementById('auto-deduct-enabled').checked;
+
+  const kgVal = parseAmountToKg(amount, type);
+  const selectedFeed = feedId ? memoryState.feedItems.find(f => f.id === feedId) : null;
+
+  let deductionInfo = '';
+  if (autoDeduct && kgVal > 0) {
+    if (selectedFeed) {
+      selectedFeed.stockKg = Math.max(0, +(Number(selectedFeed.stockKg || 0) - kgVal).toFixed(3));
+      deductionInfo = `-${kgVal.toFixed(2)} kg aus ${selectedFeed.brand} ${selectedFeed.name}`;
+    }
+    if (type.includes('Körnerfutter') || (selectedFeed && selectedFeed.target === 'Huhn')) {
+      memoryState.settings.grainStockKg = Math.max(0, +(memoryState.settings.grainStockKg - kgVal).toFixed(3));
+      deductionInfo = deductionInfo || `-${kgVal.toFixed(2)} kg Körnervorrat`;
+    } else if (type.includes('Heu') || (selectedFeed && selectedFeed.target === 'Kaninchen')) {
+      memoryState.settings.hayStockKg = Math.max(0, +(memoryState.settings.hayStockKg - kgVal).toFixed(3));
+      deductionInfo = deductionInfo || `-${kgVal.toFixed(2)} kg Heuvorrat`;
     }
   }
-  addLog(`${type}${amount ? ' (' + amount + ')' : ''}`, note);
+
+  const labelText = selectedFeed
+    ? `${type}: ${selectedFeed.brand} ${selectedFeed.name}${amount ? ' (' + amount + ')' : ''}`
+    : `${type}${amount ? ' (' + amount + ')' : ''}`;
+  const combinedDetail = [note, deductionInfo].filter(Boolean).join(' · ');
+
+  addLog(labelText, combinedDetail);
   document.getElementById('log-amount').value = '';
   document.getElementById('log-note').value = '';
+  await persistState();
+}
+
+async function applyDailyAutoDeduction() {
+  const s = memoryState.settings;
+  const hens = memoryState.animals.filter(a => a.species === 'Huhn').length;
+  const rabbits = memoryState.animals.filter(a => a.species === 'Kaninchen').length;
+
+  const grainDeductKg = +(((hens * s.grainPerHenG) + (rabbits * s.rabbitPelletsG)) / 1000).toFixed(3);
+  const hayDeductKg = +((rabbits * s.hayPerRabbitG) / 1000).toFixed(3);
+
+  s.grainStockKg = Math.max(0, +(s.grainStockKg - grainDeductKg).toFixed(3));
+  s.hayStockKg = Math.max(0, +(s.hayStockKg - hayDeductKg).toFixed(3));
+
+  addLog(
+    'Automatischer Tagesbedarf abgezogen',
+    `Körner: -${grainDeductKg.toFixed(2)} kg · Heu: -${hayDeductKg.toFixed(2)} kg`
+  );
   await persistState();
 }
 
@@ -873,6 +1361,10 @@ function renderReminderBadge(days) {
   return `<span class="badge ok">Noch ${days} Tage</span>`;
 }
 
+function fmtMetric(val, unit = '%') {
+  return (val !== null && val !== undefined && val !== '') ? `${val} ${unit}` : '—';
+}
+
 function renderAll() {
   if (!memoryState) return;
   document.getElementById('storage-status').textContent = storageMode;
@@ -901,31 +1393,66 @@ function renderAll() {
   document.getElementById('kpi-eggs-sub').textContent = `Gesamt: ${eggsTotal} Eier`;
 
   const s = memoryState.settings;
-  const dailyGrainG = hens * s.grainPerHenG + rabbits * s.rabbitPelletsG;
+  document.getElementById('grain-stock-kg').value = s.grainStockKg;
+  document.getElementById('grain-per-hen-g').value = s.grainPerHenG;
+  document.getElementById('rabbit-pellets-g').value = s.rabbitPelletsG;
+  document.getElementById('hay-stock-kg').value = s.hayStockKg;
+  document.getElementById('hay-per-rabbit-g').value = s.hayPerRabbitG;
+  document.getElementById('fresh-per-rabbit-g').value = s.freshPerRabbitG;
+
+  const weightCalc = computeWeightBasedRates(memoryState.animals);
+  document.getElementById('weight-basis-info').textContent =
+    `Tiergewichte gesamt: ${hens} Huhn/Hühner (${weightCalc.henWeightSum.toFixed(2)} kg) · ${rabbits} Kaninchen (${weightCalc.rabbitWeightSum.toFixed(2)} kg) ` +
+    (s.autoWeightCalc ? '· Modus: Automatisch nach Gewicht' : '· Modus: Manuell angepasst');
+
+  const dailyGrainG = Math.round(hens * s.grainPerHenG + rabbits * s.rabbitPelletsG);
   const grainDays = dailyGrainG > 0 ? Math.floor((s.grainStockKg * 1000) / dailyGrainG) : null;
   document.getElementById('kpi-grain-stock').textContent = `${s.grainStockKg.toFixed(1)} kg`;
   document.getElementById('kpi-grain-days').textContent = grainDays !== null ? `Reichweite: ${grainDays} Tage (${dailyGrainG} g/Tag)` : 'Verbrauch: 0 g/Tag';
 
-  const dailyHayG = rabbits * s.hayPerRabbitG;
+  const dailyHayG = Math.round(rabbits * s.hayPerRabbitG);
   const hayDays = dailyHayG > 0 ? Math.floor((s.hayStockKg * 1000) / dailyHayG) : null;
   document.getElementById('kpi-hay-stock').textContent = `${s.hayStockKg.toFixed(1)} kg`;
   document.getElementById('kpi-hay-days').textContent = hayDays !== null ? `Reichweite: ${hayDays} Tage (${dailyHayG} g/Tag)` : 'Keine Kaninchen';
 
-  const dailyFreshG = rabbits * s.freshPerRabbitG;
+  const dailyFreshG = Math.round(rabbits * s.freshPerRabbitG);
   document.getElementById('feed-summary-box').innerHTML =
     `<strong>Tagesbedarf gesamt:</strong> Körner/Kraftfutter <strong>${dailyGrainG} g/Tag</strong> (${hens} Hühner × ${s.grainPerHenG} g + ${rabbits} Kaninchen × ${s.rabbitPelletsG} g) · ` +
     `Heu <strong>${dailyHayG} g/Tag</strong> · Frischfutter/Wiese <strong>${dailyFreshG} g/Tag</strong>.`;
 
-  const ndDays = daysRemaining(s.ndLastDate, 90);
-  const rhdDays = daysRemaining(s.rhdLastDate, 365);
-  const groomDays = daysRemaining(s.groomLastDate, 30);
+  /* Aktive Impf- & Pflegepflichten rendern */
+  const rules = [
+    {
+      enabled: s.ndEnabled !== false,
+      title: 'Newcastle (ND, 90 Tage)',
+      sub: `Letzte Gabe: ${s.ndLastDate || '—'}`,
+      days: daysRemaining(s.ndLastDate, 90)
+    },
+    {
+      enabled: s.rhdEnabled !== false,
+      title: 'RHD1 / RHD2 / Myxo (365 Tage)',
+      sub: `Letzte Impfung: ${s.rhdLastDate || '—'}`,
+      days: daysRemaining(s.rhdLastDate, 365)
+    },
+    {
+      enabled: s.groomEnabled !== false,
+      title: 'Mähnen- & Krallenpflege (30 Tage)',
+      sub: `Letzte Pflege: ${s.groomLastDate || '—'}`,
+      days: daysRemaining(s.groomLastDate, 30)
+    }
+  ].filter(r => r.enabled);
 
-  document.getElementById('reminders-list').innerHTML = `
-    <div class="log-item"><div><strong>Newcastle (ND, 90 Tage)</strong><div class="muted">Letzte Gabe: ${s.ndLastDate || '—'}</div></div>${renderReminderBadge(ndDays)}</div>
-    <div class="log-item"><div><strong>RHD1 / RHD2 / Myxo (365 Tage)</strong><div class="muted">Letzte Impfung: ${s.rhdLastDate || '—'}</div></div>${renderReminderBadge(rhdDays)}</div>
-    <div class="log-item"><div><strong>Mähnen- & Krallenpflege (30 Tage)</strong><div class="muted">Letzte Pflege: ${s.groomLastDate || '—'}</div></div>${renderReminderBadge(groomDays)}</div>
-  `;
+  const remindersEl = document.getElementById('reminders-list');
+  if (!rules.length) {
+    remindersEl.innerHTML = '<div class="muted">Alle Impf- und Pflegepflichten sind derzeit unter „Pflege“ deaktiviert.</div>';
+  } else {
+    remindersEl.innerHTML = rules.map(r =>
+      `<div class="log-item"><div><strong>${escapeHtml(r.title)}</strong><div class="muted">${escapeHtml(r.sub)}</div></div>${renderReminderBadge(r.days)}</div>`
+    ).join('');
+  }
 
+  /* Tierliste rendern */
+  document.getElementById('animals-list-count').textContent = `${filteredAnimals.length} Tiere`;
   const animalsContainer = document.getElementById('animals-list');
   if (!filteredAnimals.length) {
     animalsContainer.innerHTML = '<div class="muted">Keine Tiere in dieser Filteransicht.</div>';
@@ -952,6 +1479,44 @@ function renderAll() {
       `;
     }).join('');
   }
+
+  /* Futtermittel rendern */
+  const filteredFeeds = activeFilter === 'ALL'
+    ? memoryState.feedItems
+    : memoryState.feedItems.filter(f => f.target === activeFilter || f.target === 'Beide');
+
+  document.getElementById('feed-items-count').textContent = `${filteredFeeds.length} Sorten`;
+  const feedListEl = document.getElementById('feed-items-list');
+  if (!filteredFeeds.length) {
+    feedListEl.innerHTML = '<div class="muted">Keine Futtermittel in dieser Filteransicht hinterlegt.</div>';
+  } else {
+    feedListEl.innerHTML = filteredFeeds.map(f => `
+      <div class="feed-card">
+        <div class="between">
+          <div>
+            <strong>${escapeHtml(f.brand)} – ${escapeHtml(f.name)}</strong>
+            <div class="muted">Bestand: <strong>${Number(f.stockKg || 0).toFixed(2)} kg</strong>${f.price ? ` · ${Number(f.price).toFixed(2)} €` : ''}</div>
+          </div>
+          <span class="badge info">${escapeHtml(f.target)}</span>
+        </div>
+        <div class="nutrient-grid">
+          <div class="nutrient-item"><span>Rohprotein</span><strong>${fmtMetric(f.protein)}</strong></div>
+          <div class="nutrient-item"><span>Rohfaser</span><strong>${fmtMetric(f.fiber)}</strong></div>
+          <div class="nutrient-item"><span>Rohfett</span><strong>${fmtMetric(f.fat)}</strong></div>
+          <div class="nutrient-item"><span>Calcium/Info</span><strong>${f.calcium ? escapeHtml(f.calcium) : '—'}</strong></div>
+        </div>
+        ${f.notes ? `<div class="muted" style="margin-top:6px;">${escapeHtml(f.notes)}</div>` : ''}
+        <div class="row" style="margin-top:8px;">
+          <button class="small" onclick="adjustFeedStock('${f.id}', -0.5)">-0.5 kg</button>
+          <button class="small" onclick="adjustFeedStock('${f.id}', 5)">+5 kg</button>
+          <button class="small" onclick="editFeedItem('${f.id}')">Bearbeiten</button>
+          <button class="small danger" onclick="deleteFeedItem('${f.id}')">Löschen</button>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  syncLogFeedSelect();
 
   const recentHtml = memoryState.logs.slice(0, 6).map(l =>
     `<div class="log-item"><div><strong>${escapeHtml(l.text)}</strong>${l.detail ? `<div class="muted">${escapeHtml(l.detail)}</div>` : ''}</div><div class="muted">${escapeHtml(l.date)}</div></div>`
@@ -990,12 +1555,8 @@ function importJson(event) {
     try {
       const parsed = JSON.parse(e.target.result);
       if (!parsed || !Array.isArray(parsed.animals)) throw new Error('Ungültiges Format');
-      const base = defaultState();
-      memoryState = {
-        ...base,
-        ...parsed,
-        settings: { ...base.settings, ...(parsed.settings || {}) }
-      };
+      memoryState = normalizeState(parsed);
+      applyWeightCalculationToSettings();
       populateFormInputsFromState();
       addLog('JSON-Backup importiert', `${memoryState.animals.length} Tiere`);
       await persistState();
